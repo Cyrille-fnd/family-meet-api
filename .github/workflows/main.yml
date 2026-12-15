@@ -30,29 +30,3 @@ jobs:
 
       - name: "Static analysis"
         run: "make quality"
-
-  deploy:
-    name: Deploy to VPS
-    runs-on: ubuntu-latest
-    needs: quality
-    steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.HETZNER_VPS_HOST }}
-          username: ${{ secrets.HETZNER_VPS_USER }}
-          key: ${{ secrets.HETZNER_VPS_SSH_KEY }}
-          script: |
-            cd ${{ secrets.HETZNER_VPS_PROJECT_PATH }}
-            git fetch origin main
-            git reset --hard origin/main
-            cat <<EOF > .env
-            MYSQL_USER=${{ secrets.MYSQL_USER }}
-            MYSQL_PASSWORD=${{ secrets.MYSQL_PASSWORD }}
-            MYSQL_ROOT_PASSWORD=${{ secrets.MYSQL_ROOT_PASSWORD }}
-            MYSQL_DATABASE=${{ secrets.MYSQL_DATABASE }}
-            DATABASE_URL=mysql://${{ secrets.MYSQL_USER }}:${{ secrets.MYSQL_PASSWORD }}@db/${{ secrets.MYSQL_DATABASE }}?serverVersion=8.0.32&charset=utf8mb4
-            EOF
-            docker compose -f docker-compose-prod.yml up -d --build --remove-orphans
-            sleep 5
-            docker compose -f docker-compose-prod.yml exec frankenphp bin/console doctrine:migrations:migrate --no-interaction
